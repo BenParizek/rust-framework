@@ -470,6 +470,7 @@ async fn postgres_dumps_and_loads_a_schema() -> laravel::Result<()> {
          CREATE DOMAIN positive AS integer CHECK (VALUE > 0); \
          CREATE FUNCTION add_one(integer) RETURNS integer LANGUAGE sql IMMUTABLE AS 'SELECT $1 + 1'; \
          CREATE SEQUENCE invoice_numbers; \
+         CREATE MATERIALIZED VIEW summary AS SELECT 1 AS total; \
          CREATE TABLE tags (name citext NOT NULL, mood mood NOT NULL, rank positive NOT NULL);",
         &[
             "CREATE TABLE public.users",
@@ -478,6 +479,7 @@ async fn postgres_dumps_and_loads_a_schema() -> laravel::Result<()> {
             "CREATE DOMAIN public.positive",
             "CREATE FUNCTION public.add_one",
             "CREATE SEQUENCE public.invoice_numbers",
+            "CREATE MATERIALIZED VIEW public.summary",
             USERS,
         ],
     )
@@ -508,7 +510,8 @@ async fn postgres_leftovers(url: &str) -> laravel::Result<()> {
              CREATE TYPE mood AS ENUM ('happy'); CREATE TYPE pair AS (a int, b int); \
              CREATE FUNCTION add_one(integer) RETURNS integer LANGUAGE sql IMMUTABLE AS 'SELECT $1 + 1'; \
              CREATE DOMAIN positive AS integer CHECK (add_one(VALUE) > 1); \
-             CREATE PROCEDURE noop() LANGUAGE sql AS 'SELECT 1'; CREATE SEQUENCE invoice_numbers;",
+             CREATE PROCEDURE noop() LANGUAGE sql AS 'SELECT 1'; CREATE SEQUENCE invoice_numbers; \
+             CREATE MATERIALIZED VIEW summary AS SELECT 1 AS total;",
         )
         .unprepared()
         .await?;
@@ -518,7 +521,7 @@ async fn postgres_leftovers(url: &str) -> laravel::Result<()> {
             "SELECT (SELECT count(*) FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace \
                 WHERE n.nspname = 'public' AND t.typname IN ('mood', 'pair', 'positive')) \
              + (SELECT count(*) FROM pg_proc WHERE proname IN ('add_one', 'noop')) \
-             + (SELECT count(*) FROM pg_class WHERE relname = 'invoice_numbers')",
+             + (SELECT count(*) FROM pg_class WHERE relname IN ('invoice_numbers', 'summary'))",
         )
         .scalar::<i64>()
         .await?;

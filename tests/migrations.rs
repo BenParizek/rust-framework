@@ -565,6 +565,8 @@ async fn postgres_migrate_offers_to_create_a_missing_database_and_fresh_drops_it
              CREATE TABLE members (team_id BIGINT NOT NULL REFERENCES teams (id)); \
              CREATE VIEW team_ids AS SELECT id FROM teams; \
              CREATE VIEW constants AS SELECT 1 AS one; \
+             CREATE MATERIALIZED VIEW team_totals AS SELECT count(*) AS total FROM teams; \
+             CREATE MATERIALIZED VIEW constant_totals AS SELECT 1 AS one; \
              INSERT INTO teams (id) VALUES (1); \
              INSERT INTO members (team_id) VALUES (1);",
         )
@@ -580,6 +582,11 @@ async fn postgres_migrate_offers_to_create_a_missing_database_and_fresh_drops_it
         .scalar::<Option<String>>()
         .await?
         .flatten();
+    let matviews = connection
+        .query("SELECT string_agg(matviewname, ',') FROM pg_matviews WHERE schemaname = 'public'")
+        .scalar::<Option<String>>()
+        .await?
+        .flatten();
 
     connection.close().await;
     observer
@@ -590,6 +597,7 @@ async fn postgres_migrate_offers_to_create_a_missing_database_and_fresh_drops_it
         .await?;
     assert_eq!(tables, Some("migrations,users".to_owned()));
     assert_eq!(views, None);
+    assert_eq!(matviews, None);
     Ok(())
 }
 
